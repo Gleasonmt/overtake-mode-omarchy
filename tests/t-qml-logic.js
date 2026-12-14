@@ -96,7 +96,7 @@ function check(what, ok) {
   for (const dir of dirs) for (const f of fs.readdirSync(path.join(repo, dir)).filter(n => n.endsWith(".qml") && n !== "UserIcons.qml")) {
     fs.readFileSync(path.join(repo, dir, f), "utf8").split("\n").forEach((line, n) => {
       for (const m of line.matchAll(/iconPath\(\s*([^,)]*)/g)) {
-        const literal = /^["']/.test(m[1]) || /^(root\.trashFull|dir) \? "/.test(m[1]) || [].concat(tables[f] || []).includes(m[1])
+        const literal = /^["']/.test(m[1]) || /^dir \? "/.test(m[1]) || [].concat(tables[f] || []).includes(m[1])
         check(`${f}:${n + 1} looks up only a written name: ${m[1]}`, literal)
       }
     })
@@ -143,6 +143,43 @@ function check(what, ok) {
     const t = Date.now(); parse(body)
     check(`${what} are quick (${Date.now() - t} ms)`, Date.now() - t < 1000)
   }
+}
+
+// The file manager: "files" in a list, and Nautilus' id where it's gone, are the
+// same app, and the menus pin and unpin it once.
+{
+  const taskbar = "plugins/overtake.taskbar/"
+  const resolver = (folio, nautilus) => {
+    const id = "org.gnome.Nautilus", appId = folio || !nautilus ? "folio" : id
+    const resolve = new Function("nautilus", "hasNautilus", "appId", extract(taskbar + "FilesApp.qml", "resolve") + "; return resolve")(id, nautilus, appId)
+    return { resolve, resolveAll: new Function("resolve", extract(taskbar + "FilesApp.qml", "resolveAll") + "; return resolveAll")(resolve) }
+  }
+  const on46 = resolver(true, false), on45 = resolver(false, true), both = resolver(true, true)
+  const pins = f => JSON.stringify(f.resolveAll(["chromium", "org.gnome.Nautilus", "files", "foot"]))
+  check("4.6: a list from before shows Files, once", pins(on46) === '["chromium","folio","foot"]')
+  check("4.5: both stand for Nautilus, once", pins(on45) === '["chromium","org.gnome.Nautilus","foot"]')
+  check("with both installed, Nautilus stays itself", pins(both) === '["chromium","org.gnome.Nautilus","folio","foot"]')
+  check("no list at all is an empty one", JSON.stringify(on46.resolveAll(null)) === "[]")
+
+  for (const list of [["chromium", "files"], ["chromium", "org.gnome.Nautilus"], ["chromium", "org.gnome.Nautilus", "files"]]) {
+    const root = { pinIds: list.slice() }, folders = { write: (f, t) => { root.saved = t } }
+    const toggle = new Function("root", "filesApp", "folders", "pinFile", "with (root) { " + extract(taskbar + "StartMenu.qml", "togglePin") + "; return togglePin }")(root, on46, folders, null)
+    const isPinned = new Function("root", "filesApp", "with (root) { " + extract(taskbar + "StartMenu.qml", "isPinned") + "; return isPinned }")(root, on46)
+    const app = { id: "folio" }
+    const was = isPinned(app)
+    toggle(app)
+    check(`Start unpins Files from ${JSON.stringify(list)}`, was && !isPinned(app) && JSON.stringify(root.pinIds) === '["chromium"]' && /\nchromium\n$/.test(root.saved))
+    toggle(app)
+    check("and pins it again, once", isPinned(app) && JSON.stringify(root.pinIds) === '["chromium","folio"]')
+  }
+
+  const DesktopList = {}
+  new Function("out", fs.readFileSync(path.join(repo, taskbar + "DesktopList.js"), "utf8").replace(/^\.(pragma|import).*$/gm, "")
+    + "; Object.assign(out, { lines, isIcon, idOf })")(DesktopList)
+  const desktopId = text => new Function("filesApp", "DesktopList", "desktopIconsText", extract(taskbar + "StartMenu.qml", "desktopId") + "; return desktopId")(on46, DesktopList, text)
+  check(`Files on the desktop goes by its own line`, desktopId("# x\ntrash | Bin\nfiles | Files\n")({ id: "folio" }) === "files"
+    && desktopId("org.gnome.Nautilus | Files\n")({ id: "folio" }) === "org.gnome.Nautilus")
+  check(`an app that isn't there goes by its id`, desktopId("trash | Bin\n")({ id: "folio" }) === "folio" && desktopId("")(null) === "" && desktopId("")({ id: "overtake-trash" }) === "trash")
 }
 
 process.exit(failed ? 1 : 0)

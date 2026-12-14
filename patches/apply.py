@@ -3,9 +3,10 @@
 
   apply.py <workspaces|bluetooth|audio|notifications|battery> <plugin-dir>
 
-Each patch is one or more exact replacements. If Omarchy has changed any code
-one expects, nothing is written and it exits 3, so the installer can fall back
-to Omarchy's own plugin instead of shipping a broken one.
+Each patch is one or more exact replacements. Where Omarchy's releases differ,
+one gives a list of them (AnyOf), newest Omarchy first, and exactly one must fit.
+If Omarchy has changed any code one expects, nothing is written and it exits 3, so
+the installer can fall back to Omarchy's own plugin instead of shipping a broken one.
 """
 import sys, os
 
@@ -110,6 +111,9 @@ Scope {
   }
 }
 '''
+
+class AnyOf(list):
+    """(old, new) pairs for the same change in different Omarchy releases."""
 
 PATCHES = {
     "workspaces": [("Workspaces.qml",
@@ -350,12 +354,31 @@ PATCHES = {
 '''        readonly property string sent: /^image:\\/\\/qsimage\\/[0-9]+\\/[0-9]+$/.test(String(card.row.image || ""))
                                        ? String(card.row.image) : Security.localImageUrl(card.row.image)''',
 '''        readonly property string sent: ""   // Overtake Mode: no picture a sender supplies'''),
-      ("Toast.qml",
-'''          return value.charAt(0) === "/" ? Util.fileUrl(value) : value ? Quickshell.iconPath(value, true) : ""''',
+      ("Toast.qml", AnyOf([
+        # Omarchy 4.6: also its app library's index, which hands a file's path to Qt
+        ('''          if (value.charAt(0) === "/") return Util.fileUrl(value)
+          if (!value) return ""
+          var library = card.scene && card.scene.shell ? card.scene.shell.appLibrary : null
+          var indexed = library && library.iconIndex && Object.prototype.hasOwnProperty.call(library.iconIndex, value)
+            ? library.iconIndex[value] : ""
+          // User icon sets (Papercraft/Arcade) override Qt's cached themed lookup
+          // and carry ?theme= so they redraw live on theme switches.
+          if (indexed && library.userIconsPath && indexed.indexOf(library.userIconsPath) === 0)
+            return library.iconSource(value)
+          var themed = Quickshell.iconPath(value, true)
+          if (themed) return themed
+          // Qt can keep missing an installed icon; the app library's index
+          // refreshes on app changes and keeps these icons available live.
+          return indexed ? library.iconSource(value) : ""''',
 '''          return card.overtakeIcon(value)   // Overtake Mode'''),
-      ("Toast.qml",
-'''firstOf(want.themed, function(name) { return Quickshell.iconPath(name, true) })''',
+        # Omarchy 4.5
+        ('''          return value.charAt(0) === "/" ? Util.fileUrl(value) : value ? Quickshell.iconPath(value, true) : ""''',
+'''          return card.overtakeIcon(value)   // Overtake Mode''')])),
+      ("Toast.qml", AnyOf([
+        ('''firstOf(want.themed, function(name) { return thumb.entryIcon(name) })''',   # 4.6
 '''firstOf(want.themed, function(name) { return card.overtakeIcon(name) })'''),
+        ('''firstOf(want.themed, function(name) { return Quickshell.iconPath(name, true) })''',   # 4.5
+'''firstOf(want.themed, function(name) { return card.overtakeIcon(name) })''')])),
       ("Toast.qml",
 '''  property var row: ({})
 ''',
@@ -487,12 +510,13 @@ PATCHES = {
     return mode === "quiet" ? "quiet" : ""
   }
   // Overtake Mode: why this row gets no card ("" when it gets one): Do Not
-  // Disturb, then the app's setting. Still shown through Do Not Disturb, as in
+  // Disturb or (from Omarchy 4.6; 4.5 doesn't look at that argument) a full-screen
+  // window where cards show, then the app's setting. Still shown through both, as in
   // Omarchy: a verification code, Omarchy's own toasts, and a bare notify-send
   // marked critical; and here a critical battery alert. A quiet app's card that
   // can't be kept (ephemeral) still shows, as there'd be nothing to file.
   function overtakeMuted(row) {
-    var muted = Delivery.quietReason(row, doNotDisturb)
+    var muted = Delivery.quietReason(row, doNotDisturb, fullscreenOn(targetDisplayName))
     var overtakeMode = service.overtakeModeFor(row)
     if (overtakeMode === "off") muted = "off"
     else if (overtakeMode === "bypass") muted = ""
@@ -520,15 +544,25 @@ PATCHES = {
       ("Service.qml",
 '''    if (urgency === NotificationUrgency.Critical) return 0''',
 '''    if (urgency === NotificationUrgency.Critical) return service.overtakeOn ? 15000 : 0  // Overtake Mode: then it waits in the notification center'''),
-      ("Service.qml",
-'''    var muted = Delivery.quietReason(row, doNotDisturb)
+      ("Service.qml", AnyOf([
+        # Omarchy 4.6
+        ('''    var muted = Delivery.quietReason(row, doNotDisturb, fullscreenOn(targetDisplayName))
+    if (muted) {
+      if (!Delivery.isEphemeral(row)) {''',
+'''    // Overtake Mode: see overtakePictureFits
+    if (service.overtakeOversized(notification) || !service.overtakePictureFits(key, row)) { row.image = ""; service.release(key) }
+    var muted = service.overtakeMuted(row)   // Overtake Mode: quiet as above, then the app's setting
+    if (muted) {
+      if (muted !== "off" && !Delivery.isEphemeral(row)) {'''),
+        # Omarchy 4.5
+        ('''    var muted = Delivery.quietReason(row, doNotDisturb)
     if (muted) {
       if (!Delivery.isEphemeral(row)) storeRecord(row, muted)''',
 '''    // Overtake Mode: see overtakePictureFits
     if (service.overtakeOversized(notification) || !service.overtakePictureFits(key, row)) { row.image = ""; service.release(key) }
     var muted = service.overtakeMuted(row)   // Overtake Mode: Do Not Disturb, then the app's setting
     if (muted) {
-      if (muted !== "off" && !Delivery.isEphemeral(row)) storeRecord(row, muted)'''),
+      if (muted !== "off" && !Delivery.isEphemeral(row)) storeRecord(row, muted)''')])),
       # A restored critical card (after a shell restart) would wait forever too.
       ("Service.qml",
 '''      var row = Store.restored(rows[i])
@@ -997,16 +1031,20 @@ if isinstance(patches, tuple):
     patches = [patches]
 # Check every replacement before writing any.
 texts = {}
-for filename, old, new in patches:
+for patch in patches:
+    filename, choices = patch[0], patch[1] if isinstance(patch[1], AnyOf) else [patch[1:]]
     path = os.path.join(plugin_dir, filename)
+    old, new = choices[0]
     if old is None:   # a file the patch adds, which Omarchy's plugin mustn't have
         if os.path.lexists(path):
             sys.exit(3)
         texts[path] = new
         continue
     text = texts.get(path) or open(path).read()
-    if text.count(old) != 1:   # missing, or no longer one place to change
+    fits = [choice for choice in choices if text.count(choice[0]) == 1]
+    if len(fits) != 1:   # missing, or no longer one place to change
         sys.exit(3)   # (3: the patch doesn't fit; any other failure is something else)
+    old, new = fits[0]
     texts[path] = text.replace(old, new, 1)
 for path, text in texts.items():
     # (`with`: a write that fails at close is an error here, not a cut-off copy

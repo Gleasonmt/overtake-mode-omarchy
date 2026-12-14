@@ -21,17 +21,21 @@ import "DesktopList.js" as DesktopList
 //
 // The icons live in ~/.config/overtake/desktop-icons.txt ("<id> | <label>").
 // Besides desktop entry ids it understands "trash", "browser" (your default
-// browser) and "terminal" (your default terminal); apps that aren't installed
-// are skipped. View options live in ~/.config/overtake/desktop.json.
+// browser), "terminal" (your default terminal) and "files" (Omarchy's file
+// manager, FilesApp.qml); apps that aren't installed are skipped. View options
+// live in ~/.config/overtake/desktop.json.
 Item {
   id: root
   readonly property UserIcons userIcons: UserIcons {}
   OvertakeFolders { id: folders }   // Overtake's folders private before they're used
+  readonly property FilesApp filesApp: FilesApp {}
 
   property bool modeOn: false
   property bool studio: false   // Studio look: the column sits on the right
-  property var icons: []
   property string iconsText: ""
+  readonly property var icons: DesktopList.lines(iconsText).filter(DesktopList.isIcon)
+    .map(function(line) { return { id: DesktopList.idOf(line), label: DesktopList.labelOf(line) } })
+    .filter(function(icon) { return root.builtInOf(icon.id) || root.entryFor(icon) })
   property string selected: ""
   property string renaming: ""        // icon id being renamed
   property var view: ({ iconSize: "medium", showIcons: true })
@@ -51,17 +55,11 @@ Item {
     watchChanges: true
     printErrors: false
     onFileChanged: reload()
-    onLoaded: root.parseIcons(text())
-  }
-  function parseIcons(text) {
-    iconsText = text
-    icons = DesktopList.lines(text).filter(DesktopList.isIcon)
-      .map(function(line) { return { id: DesktopList.idOf(line), label: DesktopList.labelOf(line) } })
-      .filter(function(icon) { return root.builtInOf(icon.id) || DesktopEntries.byId(icon.id) })
+    onLoaded: root.iconsText = text()
   }
   function writeIcons(text) {
     folders.write(iconsFile, text)
-    parseIcons(text)
+    iconsText = text
   }
 
   FileView {
@@ -83,13 +81,13 @@ Item {
   // (own keys only: an id comes from a text file, and could be "constructor")
   function builtInOf(id) { return Object.prototype.hasOwnProperty.call(root.builtIn, id) ? root.builtIn[id] : null }
   readonly property var builtIn: ({
-    trash: { icon: "user-trash", label: "Recycle Bin", command: ["uwsm-app", "--", "nautilus", "trash:///"] },
+    trash: { icon: "user-trash", label: "Recycle Bin", command: ["overtake", "files", "trash"] },
     browser: { icon: "web-browser", label: "Browser", command: ["omarchy-launch-browser"] },
     terminal: { icon: "utilities-terminal", label: "Terminal", command: ["uwsm-app", "--", "omarchy-launch-terminal"] }
   })
 
   function entryFor(icon) {
-    return root.builtInOf(icon.id) ? null : DesktopEntries.byId(icon.id)
+    return root.builtInOf(icon.id) ? null : DesktopEntries.byId(filesApp.resolve(icon.id))
   }
 
   function labelFor(icon) {
@@ -107,7 +105,7 @@ Item {
 
   function open(icon) {
     if (root.builtInOf(icon.id)) Quickshell.execDetached(root.builtInOf(icon.id).command)
-    else Quickshell.execDetached(["uwsm-app", "--", "gtk-launch", icon.id + ".desktop"])
+    else Quickshell.execDetached(["uwsm-app", "--", "gtk-launch", filesApp.resolve(icon.id) + ".desktop"])
     root.selected = ""
   }
 
@@ -124,9 +122,8 @@ Item {
     onLoaded: root.startPins = text().split("\n").map(function(l) { return l.trim() }).filter(function(l) { return l && l.charAt(0) !== "#" })
   }
   function toggleStartPin(id) {
-    var next = startPins.slice(), i = next.indexOf(id)
-    if (i === -1) next.push(id)
-    else next.splice(i, 1)
+    var next = startPins.filter(function(pin) { return filesApp.resolve(pin) !== id })
+    if (next.length === startPins.length) next.push(id)
     startPins = next
     folders.write(pinsFile, "# Start menu pins, one desktop entry id per line (managed by the Start menu).\n" + next.join("\n") + "\n")
   }
@@ -148,7 +145,7 @@ Item {
         for (var k in node) find(node[k])
       }
       try { find(JSON.parse(text())) } catch (e) {}
-      root.taskbarPins = (pins || ["chromium", "org.gnome.Nautilus", "foot"]).map(String)
+      root.taskbarPins = (pins || ["chromium", "files", "foot"]).map(String)
     }
   }
   FileView { id: pinRequestFile; path: folders.ready ? Quickshell.env("HOME") + "/.local/state/overtake/taskbar-pin-request" : ""; printErrors: false }
@@ -170,17 +167,18 @@ Item {
     var isApp = !root.builtInOf(icon.id)
     // What Start and the taskbar pin: the app itself, or for the Recycle Bin its
     // launcher (installed by Overtake).
-    var pinId = isApp ? icon.id : (icon.id === "trash" && DesktopEntries.byId("overtake-trash") ? "overtake-trash" : "")
+    var pinId = isApp ? filesApp.resolve(icon.id) : (icon.id === "trash" && DesktopEntries.byId("overtake-trash") ? "overtake-trash" : "")
+    var onTaskbar = filesApp.resolveAll(taskbarPins).indexOf(pinId) !== -1
     var at = -1
     for (var i = 0; i < icons.length; i++) if (icons[i].id === icon.id) at = i
     var rows = [{ glyph: "", label: "Open", run: function() { root.open(icon) } }]
     if (icon.id === "trash") rows.push({ glyph: "", label: "Empty Recycle Bin…", run: function() {
       root.confirm = { text: "Permanently delete everything in the Recycle Bin?", button: "Empty Recycle Bin", run: function() { root.run("gio trash --empty") } }
     }, keepOpen: true })
-    if (pinId) rows.push({ glyph: "", label: startPins.indexOf(pinId) !== -1 ? "Unpin from Start" : "Pin to Start",
+    if (pinId) rows.push({ glyph: "", label: filesApp.resolveAll(startPins).indexOf(pinId) !== -1 ? "Unpin from Start" : "Pin to Start",
                            run: function() { root.toggleStartPin(pinId) } })
-    if (pinId) rows.push({ glyph: "", label: taskbarPins.indexOf(pinId) !== -1 ? "Unpin from taskbar" : "Pin to taskbar",
-                           run: function() { root.setTaskbarPin(pinId, taskbarPins.indexOf(pinId) === -1) } })
+    if (pinId) rows.push({ glyph: "", label: onTaskbar ? "Unpin from taskbar" : "Pin to taskbar",
+                           run: function() { root.setTaskbarPin(pinId, !onTaskbar) } })
     rows.push({ separator: true })
     rows.push({ glyph: "", label: "Remove desktop icon", run: function() { root.writeIcons(DesktopList.remove(root.iconsText, icon.id)) } })
     rows.push({ glyph: "", label: "Rename", run: function() { root.renaming = icon.id } })

@@ -1,7 +1,8 @@
 # Start menu pins, one desktop entry id per line (managed by the Start menu).
-# Right-click any app in Start to pin or unpin it. Apps that aren't installed are skipped.
+# Right-click any app in Start to pin or unpin it. "files" stands for Omarchy's file manager.
+# Apps that aren't installed are skipped.
 chromium
-org.gnome.Nautilus
+files
 foot
 Alacritty
 com.mitchellh.ghostty

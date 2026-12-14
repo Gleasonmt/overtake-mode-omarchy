@@ -1,6 +1,6 @@
 # Dock pins, one desktop entry id per line (managed by the Dock: right-click an app).
-# "browser" and "terminal" stand for your default browser and terminal.
+# "browser" and "terminal" stand for your default browser and terminal, "files" for Omarchy's file manager.
 overtake-apps
-org.gnome.Nautilus
+files
 browser
 terminal

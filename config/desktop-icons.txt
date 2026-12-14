@@ -2,9 +2,9 @@
 #   <desktop entry id> | <label>
 # The id is the .desktop file name without ".desktop" (see ~/.local/share/applications
 # and /usr/share/applications). Built in: "trash" (the Recycle Bin), "browser" (your default
-# browser) and "terminal" (your default terminal). Apps that aren't installed
-# are skipped. The label is optional.
+# browser), "terminal" (your default terminal) and "files" (Omarchy's file manager).
+# Apps that aren't installed are skipped. The label is optional.
 trash | Recycle Bin
-org.gnome.Nautilus | Files
+files | Files
 chromium | Chromium
 terminal | Terminal
