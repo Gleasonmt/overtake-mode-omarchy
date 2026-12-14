@@ -17,12 +17,13 @@ Panel {
   id: root
   readonly property UserIcons userIcons: UserIcons {}
   OvertakeFolders { id: folders }   // Overtake's folders private before they're used
+  readonly property FilesApp filesApp: FilesApp {}
   moduleName: "overtake.taskbar"
 
   readonly property bool vertical: bar ? bar.vertical : false
   readonly property int barSize: bar ? bar.barSize : Style.bar.sizeHorizontal
 
-  readonly property var defaultPinned: ["chromium", "org.gnome.Nautilus", "foot"]
+  readonly property var defaultPinned: ["chromium", "files", "foot"]
   // The pins, as saved in shell.json. Read from the file: the settings the
   // shell hands this panel can be stale after a restart, and a pin change
   // saved from a stale list loses the pins it's missing.
@@ -59,9 +60,9 @@ Panel {
   }
 
   readonly property var pinned: {
-    if (Array.isArray(savedPinned)) return savedPinned
+    if (Array.isArray(savedPinned)) return filesApp.resolveAll(savedPinned)
     var value = setting("pinned", null)
-    return Array.isArray(value) ? value : defaultPinned
+    return filesApp.resolveAll(Array.isArray(value) ? value : defaultPinned)
   }
   readonly property bool showStart: setting("showStart", true) !== false
   readonly property int iconSize: Number(setting("iconSize", 18))

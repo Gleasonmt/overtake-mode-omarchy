@@ -30,7 +30,9 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 ShellRoot {
-  BatteryAlerts { }
+  BatteryAlerts { id: alerts }
+  // (a save after that folder was deleted: with no battery here, nothing else writes)
+  Timer { interval: 6000; running: true; onTriggered: alerts.setLevel("laptop", "low", 30) }
   OvertakeFolders { id: folders }
   FileView {
     path: folders.ready ? Quickshell.env("HOME") + "/.local/state/overtake/mode" : ""
@@ -57,7 +59,7 @@ pass "a deleted settings folder comes back owner-only"
 # If `overtake` can't start at all, watching doesn't wait forever.
 F=$T/qs2; mkdir -p "$F/shell" "$F/run" "$F/home/.local/state/overtake"; chmod 700 "$F/run"
 cp "$REPO/plugins/overtake.taskbar/OvertakeFolders.qml" "$F/shell/"
-sed '/BatteryAlerts { }/d' "$E/shell/shell.qml" > "$F/shell/shell.qml"
+sed '/BatteryAlerts {/d; /alerts.setLevel/d' "$E/shell/shell.qml" > "$F/shell/shell.qml"
 echo on > "$F/home/.local/state/overtake/mode"
 ( cd "$F"; env -i PATH=/usr/bin HOME="$F/home" XDG_RUNTIME_DIR="$F/run" QT_QPA_PLATFORM=offscreen timeout 4 qs -p "$F/shell/shell.qml" > "$F/qs.log" 2>&1 ) || true
 grep -q 'MODE on' "$F/qs.log" || fail "with no overtake command, file watches never started"

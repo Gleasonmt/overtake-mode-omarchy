@@ -160,6 +160,7 @@ o.bind("SUPER + SHIFT + TAB", "Switch apps (back)", "overtake ui switcher-back")
 -- unless Super came up before it had the keyboard).
 o.bind("SUPER + SUPER_L", "Switch to the picked app", "overtake ui switcher-commit", { release = true })
 hl.unbind("SUPER + grave")
+hl.unbind("SUPER + code:49")   -- (the same key, as Omarchy 4.6 binds it)
 o.bind("SUPER + grave", "Next window of this app", "overtake ui app-windows")
 
 -- ---------- Desktop ----------
@@ -167,6 +168,7 @@ hl.unbind("SUPER + SPACE")
 o.bind("SUPER + SPACE", "Spotlight", "overtake ui spotlight")
 -- (Omarchy's layouts bring their own title bars and Dock, which don't mix with Overtake's)
 hl.unbind("SUPER + ALT + L")
+hl.unbind("XF86Display")   -- (Omarchy 4.6's)
 hl.unbind("SUPER + ALT + SPACE")
 o.bind("SUPER + ALT + SPACE", "Omarchy menu", "omarchy-menu toggle")
 hl.unbind("SUPER + comma")
@@ -180,7 +182,7 @@ o.bind("SUPER + CTRL + SPACE", "Emoji & symbols", "omarchy-shell shell toggle om
 o.bind("SUPER + F3", "Show desktop", "overtake show-desktop")
 o.bind("CTRL + SHIFT + ESCAPE", "Activity monitor", { tui = "btop" })
 hl.unbind("SUPER + E")
-o.bind("SUPER + E", "Files", { omarchy = "nautilus" })
+o.bind("SUPER + E", "Files", "overtake files")
 
 -- Screenshots: Super+Shift+3 the whole screen, 4 a region, 5 the capture
 -- menu (the keys by position, as Omarchy binds them; were: move the window

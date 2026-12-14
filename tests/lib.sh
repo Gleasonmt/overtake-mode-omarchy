@@ -45,7 +45,7 @@ stub() {
   printf '#!/bin/bash\nprintf "%%s\\0" "$0" "$@" >>"%s"; printf "\\n" >>"%s"\n%s\n' "$ARGV_LOG" "$ARGV_LOG" "$body" >"$STUB/$name"
   chmod +x "$STUB/$name"
 }
-for c in omarchy omarchy-shell omarchy-notification-send omarchy-theme-set omarchy-theme-bg-set \
+for c in omarchy omarchy-dock omarchy-shell omarchy-notification-send omarchy-theme-set omarchy-theme-bg-set \
          omarchy-restart-shell omarchy-menu omarchy-menu-images omarchy-launch-browser omarchy-launch-screensaver \
          omarchy-hook omarchy-hyprland-focus-app omarchy-toggle omarchy-toggle-enabled omarchy-theme-current \
          omarchy-theme-list omarchy-transcode-ascii omarchy-branding-screensaver omarchy-sleep-disabled \

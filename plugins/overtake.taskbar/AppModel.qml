@@ -7,11 +7,13 @@ import Quickshell.Io
 // the same matching the taskbar does (desktop entries, Omarchy web apps by
 // their URL), across every workspace. Dock pins live in
 // ~/.config/overtake/dock-pinned.txt, one desktop entry id per line;
-// "browser" and "terminal" stand for your default ones.
+// "browser" and "terminal" stand for your default ones, "files" for Omarchy's
+// file manager (FilesApp.qml).
 Item {
   id: root
   readonly property UserIcons userIcons: UserIcons {}
   OvertakeFolders { id: folders }   // Overtake's folders private before they're used
+  readonly property FilesApp filesApp: FilesApp {}
 
   // ---------- Pins ----------
   readonly property string pinsPath: Quickshell.env("HOME") + "/.config/overtake/dock-pinned.txt"
@@ -24,7 +26,7 @@ Item {
     printErrors: false
     onFileChanged: reload()
     onLoaded: root.pinLines = root.parsePins(text())
-    onLoadFailed: root.pinLines = ["org.gnome.Nautilus", "browser", "terminal"]
+    onLoadFailed: root.pinLines = ["files", "browser", "terminal"]
   }
   function parsePins(text) {
     return String(text || "").split("\n").map(function(l) { return l.trim() })
@@ -49,12 +51,12 @@ Item {
   function resolveId(id) {
     if (id === "browser") return root.browserId
     if (id === "terminal") return root.terminalId
-    return id
+    return filesApp.resolve(id)
   }
 
   function isPinned(id) { return root.pinned.indexOf(String(id)) !== -1 }
 
-  // Pin or unpin; keeps the file's comments, writes "browser"/"terminal"
+  // Pin or unpin; keeps the file's comments, writes "browser"/"terminal"/"files"
   // entries back as they were.
   function setPinned(id, pin) {
     id = String(id || "")
@@ -81,7 +83,7 @@ Item {
   function writePins(lines) {
     root.pinLines = lines
     folders.write(pinsFile, "# Dock pins, one desktop entry id per line (managed by the Dock: right-click an app).\n"
-      + "# \"browser\" and \"terminal\" stand for your default browser and terminal.\n" + lines.join("\n") + "\n")
+      + "# \"browser\" and \"terminal\" stand for your default browser and terminal, \"files\" for Omarchy's file manager.\n" + lines.join("\n") + "\n")
   }
 
   // ---------- Windows ----------

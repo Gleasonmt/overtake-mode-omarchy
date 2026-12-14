@@ -2,7 +2,7 @@
 -- Start menu. Loaded by overtake.lua.
 
 o.bind("ALT + F4", "Close window", hl.dsp.window.close())
-o.bind("SUPER + E", "File Explorer", { omarchy = "nautilus" })
+o.bind("SUPER + E", "File Explorer", "overtake files")
 o.bind("SUPER + R", "Run", "omarchy-menu toggle apps")
 hl.unbind("SUPER + I")   -- (Omarchy 4.5: input-language switching)
 o.bind("SUPER + I", "Settings", "overtake settings")
@@ -27,8 +27,9 @@ hl.unbind("SUPER + UP")
 o.bind("SUPER + UP", "Maximize window", "overtake maximize")
 
 -- Was: cycle workspace layout. Omarchy's layouts bring their own title bars and
--- Dock, which don't mix with Overtake's, so neither shortcut does that here.
+-- Dock, which don't mix with Overtake's, so no shortcut does that here.
 hl.unbind("SUPER + ALT + L")
+hl.unbind("XF86Display")   -- (Omarchy 4.6's)
 hl.unbind("SUPER + L")
 o.bind("SUPER + L", "Lock", "omarchy-system-lock")
 

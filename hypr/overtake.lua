@@ -9,6 +9,18 @@ o.bind("SUPER + CTRL + ALT + SPACE", "Next Overtake wallpaper", "overtake next-w
 -- New windows open floating (centered); the title bar's snap layouts and
 -- the snap shortcuts place them. `overtake off` tiles them again.
 o.window(".*", { float = true, center = true })
+-- (Omarchy tiles browsers by their tag, which counts after a rule for every window)
+o.window({ tag = "chromium-based-browser" }, { float = true, center = true })
+
+-- Omarchy 4.6 gives every floating window its own title bar (4.5 only those on
+-- its floating workspaces), under Overtake's on the focused window and on their
+-- own on the rest. It switches them on after this file, so this waits until the
+-- whole config is loaded. The reload that turns the mode off brings them back.
+hl.on("config.reloaded", function()
+  if hl.plugin and hl.plugin.hyprbars then
+    hl.config({ plugin = { hyprbars = { enabled = false } } })
+  end
+end)
 
 -- Omarchy suppresses every app's own maximize request, and rules add up, so that
 -- stays so here (measured). Overtake's title bars maximize through a dispatch.

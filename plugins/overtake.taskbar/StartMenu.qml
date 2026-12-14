@@ -19,6 +19,7 @@ import "DesktopList.js" as DesktopList
 Item {
   id: root
   readonly property UserIcons userIcons: UserIcons {}
+  readonly property FilesApp filesApp: FilesApp {}
   OvertakeFolders { id: folders }   // Overtake's folders private before they're used
 
   required property Item anchorItem
@@ -109,7 +110,7 @@ Item {
   }
 
   readonly property var defaultPins: [
-    "chromium", "org.gnome.Nautilus", "foot", "obsidian", "libreoffice-writer", "libreoffice-calc",
+    "chromium", "files", "foot", "obsidian", "libreoffice-writer", "libreoffice-calc",
     "libreoffice-impress", "mpv", "imv", "org.gnome.Papers", "localsend", "btop"
   ]
   property var pinIds: defaultPins
@@ -138,7 +139,14 @@ Item {
     onLoaded: root.desktopIconsText = text()
   }
   // The desktop's own Recycle Bin icon (with Empty Recycle Bin) stands for the Recycle Bin app.
-  function desktopId(app) { return app && app.id === "overtake-trash" ? "trash" : (app ? app.id : "") }
+  // An app already on the desktop goes by its line there ("files" for the file manager).
+  function desktopId(app) {
+    if (!app) return ""
+    if (app.id === "overtake-trash") return "trash"
+    var line = DesktopList.lines(desktopIconsText).filter(DesktopList.isIcon).map(DesktopList.idOf)
+      .find(function(id) { return filesApp.resolve(id) === app.id })
+    return line || app.id
+  }
   function toggleDesktop(app) {
     if (!app) return
     var id = desktopId(app)
@@ -149,15 +157,14 @@ Item {
     folders.write(desktopIconsFile, next)
   }
 
-  readonly property var pinnedApps: pinIds.map(function(id) { return appsById[id] }).filter(function(a) { return !!a })
+  readonly property var pinnedApps: filesApp.resolveAll(pinIds).map(function(id) { return appsById[id] }).filter(function(a) { return !!a })
 
-  function isPinned(app) { return !!app && pinIds.indexOf(app.id) !== -1 }
+  function isPinned(app) { return !!app && filesApp.resolveAll(pinIds).indexOf(app.id) !== -1 }
 
   function togglePin(app) {
     if (!app) return
-    var next = pinIds.slice(), i = next.indexOf(app.id)
-    if (i === -1) next.push(app.id)
-    else next.splice(i, 1)
+    var next = pinIds.filter(function(id) { return filesApp.resolve(id) !== app.id })
+    if (next.length === pinIds.length) next.push(app.id)
     pinIds = next
     folders.write(pinFile, "# Start menu pins, one desktop entry id per line (managed by the Start menu).\n" + next.join("\n") + "\n")
   }
@@ -338,7 +345,7 @@ Item {
     { glyph: "", label: "Terminal", command: "uwsm-app -- omarchy-launch-terminal" },
     { glyph: "", label: "Task Manager", command: "omarchy-launch-tui btop" },
     { glyph: "", label: "Settings", command: "overtake settings" },
-    { glyph: "", label: "File Explorer", command: "uwsm-app -- nautilus --new-window" },
+    { glyph: "", label: "File Explorer", command: "overtake files" },
     { glyph: "", label: "Search", start: true },
     { glyph: "", label: "Run", command: "omarchy-menu toggle apps" },
     { separator: true },
@@ -478,7 +485,7 @@ Item {
           anchors.right: parent.right
           spacing: Style.space(4)
 
-          IconButton { glyph: ""; tip: "File Explorer"; onClicked: root.run("uwsm-app -- nautilus --new-window") }
+          IconButton { glyph: ""; tip: "File Explorer"; onClicked: root.run("overtake files") }
           IconButton { glyph: ""; tip: "Settings"; onClicked: root.run("overtake settings") }
           IconButton {
             glyph: ""
@@ -609,7 +616,7 @@ Item {
         SectionHeader {
           title: "Folders"
           action: "File Explorer  ›"
-          onActionClicked: root.run("uwsm-app -- nautilus --new-window")
+          onActionClicked: root.run("overtake files")
         }
 
         Grid {
@@ -780,7 +787,7 @@ Item {
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
           label: "Open in File Explorer"
-          onClicked: { Quickshell.execDetached(["uwsm-app", "--", "nautilus", "--new-window", root.filesPath]); root.close() }   // argv: a folder name never reaches a shell
+          onClicked: { Quickshell.execDetached(["overtake", "files", root.filesPath]); root.close() }   // argv: a folder name never reaches a shell
         }
       }
 

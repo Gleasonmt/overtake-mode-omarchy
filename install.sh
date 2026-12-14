@@ -137,9 +137,10 @@ and change (or create, if missing) these files (./uninstall.sh undoes each one):
   ~/.config/omarchy/extensions/omarchy-menu.jsonc
                                           a marked block: the Overtake Mode entry
   ~/.config/omarchy/shell.json            only while Classic or Studio is on: its
-                                          bar, and its notifications and battery
-                                          copies in place of Omarchy's own; all put
-                                          back when you switch to Omarchy
+                                          bar, its notifications and battery copies
+                                          in place of Omarchy's own, and Omarchy's
+                                          Dock off; all put back when you switch to
+                                          Omarchy
   (also only while Classic or Studio is on: a marked bar-size block in
   ~/.config/omarchy/shell.toml, GTK's title-bar buttons, Omarchy's floating
   workspace layouts tiled, and Omarchy's current theme and wallpaper for each
@@ -439,7 +440,7 @@ cat >"$APPS/overtake-trash.desktop" <<'DESKTOP'
 Name=Recycle Bin
 Comment=Files you've deleted
 Keywords=trash;deleted;
-Exec=nautilus --new-window trash:///
+Exec=overtake files trash
 Icon=user-trash
 Type=Application
 Terminal=false
