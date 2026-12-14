@@ -28,6 +28,7 @@
 #   overtake unsnap <address> # back to the size it had before snapping (unsnap-active: the focused window)
 #   overtake send <1-9> <address> [x y]  # drop on a workspace box: move the window there
 #   overtake start [quick|all]  # Super+S / Super+X: open the Start menu, its quick-link menu, or All apps
+#   overtake files [trash|<folder>]  # Super+E: Omarchy's file manager, the Recycle Bin or a folder in it
 #   overtake settings [page]  # Super+I: the Settings window (system, bluetooth, network, ...)
 #   overtake snap-layouts     # SUPER+Z: show the snap layouts for the focused window
 #   overtake uninstall [--purge] [--dry-run] [--yes]  # remove Overtake Mode (runs its uninstall.sh)
@@ -884,6 +885,32 @@ resume_floating_layouts() {
   [[ -n $failed ]] || rm -rf "${PAUSED_LAYOUTS:?}"
 }
 
+# Omarchy 4.6 has its own Dock on every workspace (4.5 only on floating ones),
+# which would sit on top of Overtake's taskbar or Dock. While the mode is on its
+# visibility is "off" in shell.json; turning the mode off puts back what you had.
+SAVED_DOCK="$STATE_DIR/omarchy-dock.json"
+pause_dock() {
+  # (an Omarchy whose Dock can't be turned off fails this)
+  omarchy-dock visibility >/dev/null 2>&1 || return 0
+  jq -e '(.dock // {}) | type == "object"' "$SHELL_JSON" >/dev/null 2>&1 || return 0
+  # (one saved already, by a switch that stopped partway, is still yours)
+  if [[ ! -s $SAVED_DOCK ]]; then
+    jq -c '{had: has("dock"), visibility: .dock.visibility}' "$SHELL_JSON" >"$SAVED_DOCK" || { rm -f "$SAVED_DOCK"; return 0; }
+  fi
+  jq -e '.dock.visibility == "off"' "$SHELL_JSON" >/dev/null && return 0
+  replace_with "$SHELL_JSON" jq '.dock.visibility = "off"' "$SHELL_JSON" || rm -f "$SAVED_DOCK"
+}
+resume_dock() {
+  [[ -s $SAVED_DOCK ]] || return 0
+  # only one still as Overtake left it: a visibility you chose meanwhile stays
+  if jq -e '.dock.visibility? == "off"' "$SHELL_JSON" >/dev/null 2>&1; then
+    replace_with "$SHELL_JSON" jq --slurpfile was "$SAVED_DOCK" '
+      (if $was[0].visibility == null then del(.dock.visibility) else .dock.visibility = $was[0].visibility end)
+      | if ($was[0].had | not) and .dock == {} then del(.dock) else . end' "$SHELL_JSON" || return 1
+  fi
+  rm -f "$SAVED_DOCK"
+}
+
 # Overtake's copies of Omarchy's notifications and battery services run only
 # while Classic or Studio is on; in Omarchy mode Omarchy's own run. Switched
 # through the running shell (Omarchy turns its own off while a copy is on and
@@ -927,6 +954,7 @@ turn_on() {
   readlink -f "$CURRENT_BG" >"$SAVED_BG" 2>/dev/null || true
   save_look omarchy
   set_bar "$(style_bar)"
+  pause_dock
   add_bar_size
   hyprctl clients -j | jq -c '[.[] | select(.workspace.id > 0 and .floating) | .address]' >"$KEEP_FLOATING" 2>/dev/null || true
   hyprctl clients -j | jq -c '[.[] | select(.workspace.id > 0 and (.floating | not)) | {address, ws: .workspace.id, at, size}]' >"$TILED" 2>/dev/null || true
@@ -1027,6 +1055,7 @@ turn_off() {
     replace_with "$SHELL_JSON" jq 'del(.bar)' "$SHELL_JSON"
     notify $'\uf071' "Overtake couldn't find your saved bar, so Omarchy's default bar is back"
   fi
+  resume_dock || echo "overtake: couldn't put Omarchy's Dock back; run: omarchy dock visibility first-app" >&2
   remove_bar_size
   resume_floating_layouts
   touch "$SWITCHING_OFF"
@@ -1896,6 +1925,28 @@ quit_app() {
   for a in $(app_windows "$addr" same); do close_window "$a"; done
 }
 
+# Omarchy's file manager: Files (folio) from 4.6, Nautilus before it, or whatever
+# opens folders if you have neither.
+open_files() {  # open_files [trash | <folder>]
+  local app="" at=${1:-}
+  if command -v folio >/dev/null; then app=folio
+  elif command -v nautilus >/dev/null; then app=nautilus
+  fi
+  if [[ $at == trash && $app == folio ]]; then
+    # Files shows the trash (Restore, Empty Trash) at its folder, which isn't
+    # there until something is first deleted
+    at="${XDG_DATA_HOME:-$HOME/.local/share}/Trash/files"
+    [[ -d $at ]] || mkdir -p -m 700 "${at%/*}" "$at" || true
+  elif [[ $at == trash ]]; then
+    at=trash:///
+  fi
+  case $app in
+    folio) exec uwsm-app -- folio ${at:+"$at"} ;;
+    nautilus) exec uwsm-app -- nautilus --new-window ${at:+"$at"} ;;
+    *) exec uwsm-app -- xdg-open "${at:-$HOME}" ;;
+  esac
+}
+
 show_desktop() {
   local current windows
   current=$(hyprctl activeworkspace -j | jq -r '.name')
@@ -2276,7 +2327,12 @@ case "${1:-help}" in
     build_copies update >/dev/null 2>&1 || true
     repair_stale_copies
     bg_tighten_previews
-    if [[ -f $FLAG ]]; then fix_bar_widgets; [[ $(wallpaper_mode) == day-night ]] && ! picked_wallpaper && apply_day_night; start_slideshow; float_all; rescue_all; fi
+    if [[ -f $FLAG ]]; then
+      fix_bar_widgets
+      [[ -s $SAVED_DOCK ]] || pause_dock   # (Omarchy updated to 4.6 with the mode on)
+      [[ $(wallpaper_mode) == day-night ]] && ! picked_wallpaper && apply_day_night
+      start_slideshow; float_all; rescue_all
+    fi
     # A notice the shell wasn't up for yet: try again while it starts (in
     # Omarchy mode no other `overtake` command may run for a long time).
     if [[ -s $PENDING_NOTICES ]]; then
@@ -2354,6 +2410,7 @@ Gio.bus_get_sync(Gio.BusType.SESSION, None).call_sync(
   hide-app) hide_app "${2:-}" ;;
   hide-others) hide_others "${2:-}" ;;
   quit-app) quit_app "${2:-}" ;;
+  files) open_files "${2:-}" ;;
   settings) mkdir -p -m 700 "$STATE_DIR"; echo "${2:-open} $(date +%s%N)" >"$STATE_DIR/settings-request" ;;
   slideshow-loop) slideshow_loop ;;   # internal: the slideshow's background loop
   *) echo "overtake: unknown command '$1' (overtake help lists them)" >&2; exit 1 ;;

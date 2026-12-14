@@ -12,7 +12,7 @@ at a private bus.
 
 --image-data sends a picture of that size in the `image-data` hint, 4 bytes a
 pixel; with --lie-size, that many bytes whatever the size says. --count sends
-that many. --hold stays connected until killed.
+that many, numbered (Omarchy 4.6 shows identical ones as one card). --hold stays connected until killed.
 """
 import argparse, os, socket, struct, sys
 
@@ -213,7 +213,10 @@ def main():
     if args.summary_file:
         args.summary = open(args.summary_file).read()
     bus = Bus()
-    for _ in range(args.count):
+    summary = args.summary
+    for i in range(args.count):
+        if args.count > 1:
+            args.summary = f"{summary} {i + 1}"
         print(notify(bus, args))
     sys.stdout.flush()
     if args.hold:

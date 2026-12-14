@@ -20,27 +20,28 @@ Settings → Overtake Mode, or the Omarchy menu):
 
 ### How this differs from Omarchy's floating workspaces
 
-Omarchy 4.5 can float one workspace at a time, with its own title bars and a
-Dock (Super + L). Overtake Mode is a different thing: **one shortcut changes the
+Omarchy can float one workspace at a time, with its own title bars (Super + L),
+and has a Dock. Overtake Mode is a different thing: **one shortcut changes the
 whole desktop**, each mode with its own look, and takes you straight back to
 Omarchy as it ships.
 
 | | Omarchy's floating workspaces | Overtake Mode |
 | --- | --- | --- |
 | Changes | how one workspace arranges its windows | the whole desktop: bar, shortcuts, title bars, panels, notifications, theme and wallpaper |
-| Look | Omarchy's bar, title bars with × □ − on the right | Classic's taskbar and Start menu, or Studio's menu bar and coloured dots |
+| Look | Omarchy's bar and Dock, title bars with × □ − on the right | Classic's taskbar and Start menu, or Studio's menu bar and coloured dots |
 | Also has | | snap layouts and tabs, a Settings window, Spotlight, a notification center, per-device battery alerts |
 
 The two don't run together: while a mode is on, Overtake pauses floating
-workspaces and its shortcuts for them, and puts them back when you switch to Omarchy.
+workspaces and their shortcuts, and Omarchy 4.6's Dock and title bars, and puts
+them back when you switch to Omarchy.
 
-> Status: early. Tested on Omarchy 4.5.0 (Hyprland, the Quickshell-based
+> Status: early. Tested on Omarchy 4.6.1 and 4.5.0 (Hyprland, the Quickshell-based
 > Omarchy shell). Feedback and pull requests welcome in Issues.
 
 ## Install
 
 ```bash
-git clone --branch v0.1.22 https://github.com/Gleasonmt/overtake-mode-omarchy.git && cd overtake-mode-omarchy && ./install.sh
+git clone --branch v0.1.23 https://github.com/Gleasonmt/overtake-mode-omarchy.git && cd overtake-mode-omarchy && ./install.sh
 ```
 
 The installer lists every file it will add and every file of yours it will
@@ -55,9 +56,9 @@ entry, the post-update hook and a Recycle Bin entry in the app launcher. (Change
 make yourself in Overtake's Settings, like the screensaver art, are yours and
 stay.)
 
-Needs Omarchy 4.5 or later (tested on 4.5.0). Everything it uses ships with Omarchy,
+Needs Omarchy 4.5 or later (tested on 4.6.1 and 4.5.0). Everything it uses ships with Omarchy,
 including `jq`, `python3` (with its GObject bindings), `hyprctl`, `fd`, `curl`,
-`flock`, ImageMagick (`magick`), libvips (`vipsthumbnail`), `gtk-launch` and `wl-copy`. Optional: Nautilus for the Recycle Bin app. (`tests/run.sh` needs `node`, `jq` and `python3`; `qs`, `fd`, `dbus-run-session`, `notify-send`, `vipsthumbnail` and `unshare -r -m -n` for the real parts, which are skipped without them, and without `luac` the Lua blocks get a simpler check; `t-full-disk.sh` needs `unshare -r -m`.)
+`flock`, ImageMagick (`magick`), libvips (`vipsthumbnail`), `gtk-launch` and `wl-copy`. The Recycle Bin and folders open in Omarchy's file manager: Files from 4.6, Nautilus before it. (`tests/run.sh` needs `node`, `jq` and `python3`; `qs`, `fd`, `dbus-run-session`, `notify-send`, `vipsthumbnail` and `unshare -r -m -n` for the real parts, which are skipped without them, and without `luac` the Lua blocks get a simpler check; `t-full-disk.sh` needs `unshare -r -m`.)
 
 Then switch it on with **Super + Ctrl + Shift + W**, `overtake on`, or
 **Omarchy menu → Overtake Mode**. Each press of the shortcut goes to the next
@@ -275,7 +276,7 @@ and Super + Ctrl + C); switching back restores them all. While the mode is on,
 a workspace you set to Omarchy's floating layout is tiled in Omarchy's record
 (Overtake floats every window itself, with its own title bars and Dock), and
 turning the mode off puts your floating layouts back. Omarchy's layout shortcuts
-(Super + L, Super + Alt + L) and the bar's layout mark do nothing for layouts while the mode is on.
+(Super + L, Super + Alt + L and, from 4.6, the display key) and the bar's layout mark do nothing for layouts while the mode is on.
 
 ## Customising
 
@@ -285,7 +286,7 @@ All in `~/.config/overtake/`:
 - `start-pinned.txt` — Start menu pins (or right-click apps in Start)
 - `dock-pinned.txt` — Studio's Dock pins (or right-click apps in the Dock)
 - `studio.json` — Studio's Dock size, magnification and auto-hide (Settings sets them)
-- `desktop-icons.txt` — desktop icons (`trash` for the Recycle Bin, `browser` for your default browser, `terminal`, or any app)
+- `desktop-icons.txt` — desktop icons (`trash` for the Recycle Bin, `browser` for your default browser, `terminal`, `files` for Omarchy's file manager, or any app)
 - `no-controls.txt` — apps that keep their own window buttons instead of
   Overtake's title bar
 
@@ -305,7 +306,7 @@ All in `~/.config/overtake/`:
 | `~/.config/omarchy/plugins/overtake.battery` | a copy of Omarchy's battery service whose fixed 10% warning gives way to Overtake's battery alerts; switched on only while Classic or Studio is on |
 | `~/.config/omarchy/plugins/overtake.notification-center` | the bell and its panel; it reads Omarchy's notification history (`~/.local/state/omarchy/notifications/history.json`) and Do Not Disturb (`quiet.json`), watched, not polled. `omarchy-shell overtake.notification-center toggle` opens it |
 | `~/.config/omarchy/extensions/omarchy-menu.jsonc` | between markers: the Overtake Mode menu entry (how you switch modes) |
-| `~/.config/omarchy/shell.json` | installing in Omarchy mode doesn't touch it; only while Classic or Studio is on: Overtake's bar, and `overtake.notifications` and `overtake.battery` enabled (through `omarchy plugin enable`) in place of Omarchy's own; switching to Omarchy puts your bar and Omarchy's own back. If you turned Omarchy's own notifications or battery off yourself, before installing or since, uninstalling leaves them off |
+| `~/.config/omarchy/shell.json` | installing in Omarchy mode doesn't touch it; only while Classic or Studio is on: Overtake's bar, and `overtake.notifications` and `overtake.battery` enabled (through `omarchy plugin enable`) in place of Omarchy's own, and the visibility of Omarchy 4.6's Dock set to `off`; switching to Omarchy puts your bar, your Dock and Omarchy's own back (a visibility you chose meanwhile stays). If you turned Omarchy's own notifications or battery off yourself, before installing or since, uninstalling leaves them off |
 | `~/.config/overtake/`, `~/Pictures/overtake/` | your settings and the wallpapers |
 | `~/.config/omarchy/backgrounds/<theme>/overtake-hills-day.png` | a link to the day hills for each theme, so it's in Omarchy's own Background list; `./uninstall.sh` removes it |
 | `~/.local/state/overtake/` | its state: the mode, saved Omarchy bar and looks, window places and names (readable only by you) |

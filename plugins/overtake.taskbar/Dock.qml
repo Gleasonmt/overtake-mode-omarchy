@@ -133,17 +133,6 @@ Item {
     return Quickshell.iconPath(icon, true)
   }
 
-  // ---------- Recycle Bin ----------
-  // (the folder is watched, not polled)
-  readonly property bool trashFull: trashFiles.count > 0
-  FolderListModel {
-    id: trashFiles
-    folder: "file://" + Quickshell.env("HOME") + "/.local/share/Trash/files"
-    showDirs: true
-    showHidden: true
-    showDotAndDotDot: false
-  }
-
   // ---------- One Dock per screen ----------
   Variants {
     model: root.active ? Quickshell.screens : []
@@ -250,18 +239,20 @@ Item {
             root.downloadsX = centerX()
           }
           onRightClicked: root.openMenu("Downloads", [
-            { label: "Open in Files", run: function() { Quickshell.execDetached(["nautilus", "--new-window", root.home + "/Downloads"]) } }
+            { label: "Open in Files", run: function() { Quickshell.execDetached(["overtake", "files", root.home + "/Downloads"]) } }
           ], dockWindow.modelData, centerX())
         }
 
         DockIcon {
-          iconSource: Quickshell.iconPath(root.trashFull ? "user-trash-full" : "user-trash", true)
+          // (not "user-trash-full" for a full one: Omarchy 4.6's icons are Adwaita's, and
+          // Qt draws that one on a black square)
+          iconSource: Quickshell.iconPath("user-trash", true)
           label: "Recycle Bin"
           win: dockWindow
-          onLeftClicked: Quickshell.execDetached(["nautilus", "--new-window", "trash:///"])
+          onLeftClicked: Quickshell.execDetached(["overtake", "files", "trash"])
           onRightClicked: root.openMenu("Recycle Bin", [
-            { label: "Open", run: function() { Quickshell.execDetached(["nautilus", "--new-window", "trash:///"]) } },
-            { label: "Empty Recycle Bin…", run: function() { Quickshell.execDetached(["sh", "-c", "notify-send -a 'Recycle Bin' 'Empty Recycle Bin' 'Open the Recycle Bin and choose Empty to delete its files for good.'; nautilus --new-window trash:///"]) } }
+            { label: "Open", run: function() { Quickshell.execDetached(["overtake", "files", "trash"]) } },
+            { label: "Empty Recycle Bin…", run: function() { Quickshell.execDetached(["sh", "-c", "notify-send -a 'Recycle Bin' 'Empty Recycle Bin' 'Open the Recycle Bin and choose Empty to delete its files for good.'; overtake files trash"]) } }
           ], dockWindow.modelData, centerX())
         }
       }
@@ -442,7 +433,7 @@ Item {
         MouseArea {
           anchors.fill: parent
           cursorShape: Qt.PointingHandCursor
-          onClicked: { root.downloadsOpen = false; Quickshell.execDetached(["nautilus", "--new-window", root.home + "/Downloads"]) }
+          onClicked: { root.downloadsOpen = false; Quickshell.execDetached(["overtake", "files", root.home + "/Downloads"]) }
         }
       }
     }
